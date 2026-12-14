@@ -1,0 +1,576 @@
+<!DOCTYPE HTML>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mister Fox's Instant Story Mapping Gizmo</title>
+    <style>
+      /* Yeseva One is hosted next to this page so the map and the headings can always use it. */
+      @font-face {
+        font-family: 'Yeseva One';
+        src: url('fonts/YesevaOne-Regular.ttf') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: #faf8f2;
+        color: #2a494e;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.45;
+        padding-bottom: 96px; /* room for the bottom button bar */
+      }
+      a { color: #6b5321; }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 0 14px; }
+      header.top { padding: 14px 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      header.top h1 { font-family: 'Yeseva One', Georgia, serif; font-weight: normal; font-size: 21px; margin: 0; color: #5e4a1e; }
+      header.top a { font-size: 14px; white-space: nowrap; }
+
+      /* The map preview */
+      .preview { margin: 8px 0 0; background: #fff; border: 1px solid #e3dcc8; border-radius: 10px; overflow: hidden; }
+      #myCanvas { width: 100%; height: auto; display: block; cursor: zoom-in; }
+      .preview-actions { display: flex; gap: 8px; margin: 10px 0 0; }
+      .preview-actions button { flex: 1; }
+      .hint { font-size: 13px; color: #7a7360; margin: 8px 2px 0; text-align: center; }
+
+      details.how { margin: 14px 0 0; background: #fff; border: 1px solid #e3dcc8; border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+      details.how summary { cursor: pointer; font-weight: 600; color: #5e4a1e; }
+      details.how p { margin: 8px 0 0; }
+
+      /* The form */
+      h2 { font-family: 'Yeseva One', Georgia, serif; font-weight: normal; font-size: 19px; color: #5e4a1e; margin: 22px 0 6px; }
+      .field { margin: 0 0 14px; }
+      .field label { display: block; font-weight: 600; margin: 0 0 4px; color: #5e4a1e; }
+      .optional-tag { font-weight: normal; color: #8a8368; font-style: italic; }
+      .field input, .field textarea {
+        width: 100%;
+        font: inherit;
+        font-size: 16px; /* 16px or more stops iPhones zooming in when a box is tapped */
+        color: #1d3033;
+        background: #fff;
+        border: 1px solid #cfc6aa;
+        border-radius: 8px;
+        padding: 10px 12px;
+        resize: none;
+        overflow: hidden;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      .field input:focus, .field textarea:focus { outline: 2px solid #b79b4a; outline-offset: 0; border-color: #b79b4a; }
+      .counter { text-align: right; font-size: 12px; color: #8a8368; margin-top: 2px; min-height: 16px; }
+      .counter.low { color: #a5481f; font-weight: 600; }
+
+      /* Buttons */
+      button.btn {
+        font: inherit;
+        font-weight: 600;
+        border: 0;
+        border-radius: 10px;
+        padding: 13px 16px;
+        min-height: 48px;
+        cursor: pointer;
+        background: #e9e2cd;
+        color: #4a3b15;
+      }
+      button.btn.primary { background: #2a494e; color: #fff; }
+      button.btn:active { transform: translateY(1px); }
+      button.btn[disabled] { opacity: .45; }
+      .bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+        background: rgba(250, 248, 242, .96);
+        border-top: 1px solid #e3dcc8;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      }
+      .bar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; }
+      .bar button { flex: 1; }
+
+      footer { margin: 26px 0 0; font-size: 13px; color: #7a7360; text-align: center; }
+      footer img { vertical-align: middle; }
+
+      /* Full size viewer */
+      #viewer { position: fixed; inset: 0; z-index: 50; background: #1b2426; display: none; flex-direction: column; }
+      #viewer.open { display: flex; }
+      #viewer .vbar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); background: #111a1c; }
+      #viewer .vbar span { flex: 1; color: #cfd8d9; font-size: 13px; text-align: center; }
+      #viewer .vbar button { min-height: 40px; padding: 8px 14px; }
+      #viewer .scroller { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; background: #fff; }
+      #viewer img { display: block; width: 1300px; max-width: none; height: auto; }
+      #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #2a494e; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 60; display: none; max-width: 90%; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1>Instant Story Mapping Gizmo</h1>
+        <a href="https://www.dancing-fox.com" target="_blank" rel="noopener">More Foxiness</a>
+      </header>
+
+      <div class="preview">
+        <!-- The map is drawn at full size (1926 x 1082) and shown scaled down here. -->
+        <canvas id="myCanvas" width="1926" height="1082" role="img" aria-label="Your story map. Tap to see it full size."></canvas>
+      </div>
+      <div class="preview-actions">
+        <button type="button" class="btn" id="viewBtn">View full size</button>
+        <button type="button" class="btn" id="saveBtn" disabled>Save or share image</button>
+      </div>
+      <p class="hint" id="hint">Fill in the boxes below, then press Display Story Map.</p>
+
+      <details class="how">
+        <summary>How this works</summary>
+        <p>This is the Hero's or Heroine's Journey, a story template found in cultures all over the world. Use it to create a simple picture that explains your campaign or change story. Based on ideas from Jonah Sachs' book <a href="http://www.jonahsachs.com/books-1/">Winning the Story Wars</a>.</p>
+        <p>Fill in the boxes, press <strong>Display Story Map</strong>, then <strong>Save or share image</strong>. Short answers look great, longer ones shrink the text to fit. The counters show how much room each box has left. Boxes marked optional can be left empty.</p>
+        <p>The picture is made for wide screens. Tap it to see it full size and pinch to zoom.</p>
+      </details>
+
+      <form name="story" id="storyform" action="javascript:void(0)" autocomplete="off">
+        <h2>Your story</h2>
+        <!-- The maxlength values here are the character limits for the map. The drawing code reads them from this form. -->
+        <div class="field"><label for="f-storyname">Story Name (and your name)</label>
+          <input type="text" id="f-storyname" name="storyname" maxlength="75" enterkeyhint="next"></div>
+
+        <h2>The story so far</h2>
+        <div class="field"><label for="f-broken">Broken World</label>
+          <textarea id="f-broken" name="broken" rows="2" maxlength="200"></textarea></div>
+        <div class="field"><label for="f-hero">Hero</label>
+          <textarea id="f-hero" name="hero" rows="2" maxlength="200"></textarea></div>
+        <div class="field"><label for="f-gift">Gift</label>
+          <textarea id="f-gift" name="gift" rows="2" maxlength="200"></textarea></div>
+        <div class="field"><label for="f-mentor">Mentor</label>
+          <textarea id="f-mentor" name="mentor" rows="2" maxlength="200"></textarea></div>
+        <div class="field"><label for="f-mentormentor">Mentor's Mentor <span class="optional-tag">(optional)</span></label>
+          <textarea id="f-mentormentor" name="mentormentor" rows="2" maxlength="100" placeholder="optional"></textarea></div>
+        <div class="field"><label for="f-monster">Monster</label>
+          <textarea id="f-monster" name="monster" rows="2" maxlength="175"></textarea></div>
+        <div class="field"><label for="f-vision">Better World</label>
+          <textarea id="f-vision" name="vision" rows="2" maxlength="200"></textarea></div>
+        <div class="field"><label for="f-role">Our Role <span class="optional-tag">(optional)</span></label>
+          <textarea id="f-role" name="role" rows="2" maxlength="125" placeholder="optional"></textarea></div>
+
+        <h2>Where it leaves us</h2>
+        <div class="field"><label for="f-moral">Moral</label>
+          <textarea id="f-moral" name="moral" rows="2" maxlength="125"></textarea></div>
+        <div class="field"><label for="f-value1">Value 1</label>
+          <input type="text" id="f-value1" name="value1" maxlength="100" enterkeyhint="next"></div>
+        <div class="field"><label for="f-value2">Value 2</label>
+          <input type="text" id="f-value2" name="value2" maxlength="100" enterkeyhint="next"></div>
+        <div class="field"><label for="f-value3">Value 3</label>
+          <input type="text" id="f-value3" name="value3" maxlength="100" enterkeyhint="done"></div>
+      </form>
+
+      <footer>
+        <a href="index.html">Switch to the desktop version</a><br><br>
+        <a href="https://github.com/Brianfit/storymap/tree/master"><img src="cc-by-nc-sa.png" width="40" height="14" alt="Creative Commons licence"> Brought to you by Dancing Fox. You can fork this open source code on GitHub</a>
+      </footer>
+    </div>
+
+    <div class="bar"><div class="inner">
+      <button type="button" class="btn primary" id="displayBtn">Display Story Map</button>
+    </div></div>
+
+    <div id="viewer" role="dialog" aria-label="Story map, full size">
+      <div class="vbar">
+        <button type="button" class="btn" id="closeBtn">Close</button>
+        <span>Drag to move, pinch to zoom</span>
+        <button type="button" class="btn primary" id="saveBtn2">Save</button>
+      </div>
+      <div class="scroller"><img id="viewerImg" alt="Your story map"></div>
+    </div>
+    <div id="toast" role="status"></div>
+
+    <script>
+// ---------------------------------------------------------------------------
+// Story map renderer
+// All boxes below are in the coordinates of the 1926 x 1082 template picture.
+// The picture is drawn 100 pixels down, so a negative y is the header band.
+// ---------------------------------------------------------------------------
+var canvas = document.getElementById('myCanvas');
+var context = canvas.getContext('2d');
+
+var FONT = '"Yeseva One", Georgia, serif';
+var OFFSET_Y = 0;
+var COLORS = { title: '#5e4a1e', heading: '#6b5321', body: '#2a494e', scaffold: '#a79a78' };
+
+// One body size and one heading size are used for every block on the map.
+// The size is the largest one at which every filled-in block fits its space.
+var BODY_MAX_PX = 26;
+var BODY_MIN_PX = 10;
+var HEADING_RATIO = 1.2;
+
+// Where each piece of text lives. x, y, w, h describe the free space around the artwork.
+// align is left | center | right, anchor is where the text block sits inside its box: top | middle | bottom.
+var BOXES = {
+  title:        { x: 40,   y: 10,  w: 1040, h: 80,  align: 'left',   anchor: 'middle', maxPx: 52, minPx: 26 },
+  hero:         { x: 315,  y: 95,  w: 365,  h: 225, align: 'center', anchor: 'bottom' },
+  gift:         { x: 735,  y: 100, w: 330,  h: 225, align: 'center', anchor: 'bottom' },
+  role:         { x: 1125, y: 50,  w: 225,  h: 255, align: 'center', anchor: 'top' },
+  monster:      { x: 1586, y: 50,  w: 300,  h: 235, align: 'right',  anchor: 'top' },
+  vision:       { x: 1586, y: 360, w: 300,  h: 215, align: 'right',  anchor: 'top' },
+  broken:       { x: 40,   y: 360, w: 380,  h: 215, align: 'left',   anchor: 'top' },
+  mentormentor: { x: 1125, y: 424, w: 460,  h: 68,  align: 'center', anchor: 'top' },
+  mentor:       { x: 1090, y: 520, w: 310,  h: 130, align: 'center', anchor: 'top' },
+  moral:        { x: 600,  y: 772, w: 720,  h: 130, align: 'center', anchor: 'top' },
+  values:       { x: 360,  y: 906, w: 1200, h: 84,  align: 'center', anchor: 'top' }
+};
+
+// On the blank map only the headings show, so each one sits right beside the picture it belongs to.
+var SCAFFOLD_BOXES = {
+  hero:    { x: 315,  y: 372, w: 365, h: 60, align: 'center', anchor: 'top' },
+  gift:    { x: 735,  y: 300, w: 330, h: 60, align: 'center', anchor: 'top' },
+  monster: { x: 1600, y: 160, w: 286, h: 60, align: 'left',   anchor: 'top' },
+  vision:  { x: 1586, y: 548, w: 300, h: 60, align: 'right',  anchor: 'top' },
+  broken:  { x: 40,   y: 532, w: 380, h: 60, align: 'left',   anchor: 'top' },
+  mentor:  { x: 1090, y: 500, w: 310, h: 60, align: 'center', anchor: 'top' },
+  moral:   { x: 600,  y: 735, w: 720, h: 60, align: 'center', anchor: 'top' },
+  values:  { x: 360,  y: 825, w: 1200, h: 60, align: 'center', anchor: 'top' }
+};
+
+// The order matters only for drawing. head is the label printed above each text.
+var ELEMENTS = [
+  { key: 'broken',       head: 'The Broken World' },
+  { key: 'hero',         head: 'The Heroes/Heroines' },
+  { key: 'gift',         head: 'The Gift' },
+  { key: 'mentor',       head: 'The Mentor' },
+  { key: 'mentormentor', head: "The Mentor's Mentor" },
+  { key: 'monster',      head: 'The Monster' },
+  { key: 'vision',       head: 'The Better World' },
+  { key: 'role',         head: 'Our Role' },
+  { key: 'moral',        head: 'Our Moral' }
+];
+
+// The bird in the template stands for the Mentor's Mentor. It is hidden when that optional field is empty.
+var BIRD_AREA = { x: 1300, y: 315, w: 160, h: 120 };
+
+var templateImage = new Image();
+var templateReady = false;
+var fontReady = false;
+var hasRendered = false;
+
+// ---- text helpers ----------------------------------------------------------
+
+function setFont(px) { context.font = px + 'px ' + FONT; }
+
+// Break text into lines no wider than maxW. Words longer than a line get split.
+function wrapLines(text, maxW) {
+  var words = text.split(/\s+/).filter(function (w) { return w.length; });
+  var lines = [];
+  var line = '';
+  words.forEach(function (word) {
+    while (context.measureText(word).width > maxW && word.length > 1) {
+      var cut = word.length - 1;
+      while (cut > 1 && context.measureText(word.substring(0, cut) + '-').width > maxW) { cut--; }
+      if (line) { lines.push(line); line = ''; }
+      lines.push(word.substring(0, cut) + '-');
+      word = word.substring(cut);
+    }
+    var test = line ? line + ' ' + word : word;
+    if (line && context.measureText(test).width > maxW) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Same number of lines, but as narrow as possible, so short texts do not end with one lonely word.
+function balancedLines(text, maxW) {
+  var first = wrapLines(text, maxW);
+  if (first.length < 2) return first;
+  var lo = 1, hi = maxW, best = first;
+  text.split(/\s+/).forEach(function (w) { lo = Math.max(lo, context.measureText(w).width); });
+  while (hi - lo > 2) {
+    var mid = (lo + hi) / 2;
+    var attempt = wrapLines(text, mid);
+    if (attempt.length <= first.length) { best = attempt; hi = mid; } else { lo = mid; }
+  }
+  return best;
+}
+
+// Lay one block out at a given size. Returns null if its heading is wider than the box.
+function layoutBlock(head, body, box, px) {
+  var headPx = Math.round(px * HEADING_RATIO);
+  var lineH = px * 1.3;
+  var headH = head ? headPx * 1.35 : 0;
+  if (head) {
+    setFont(headPx);
+    if (context.measureText(head).width > box.w) return null;
+  }
+  setFont(px);
+  var lines = body ? balancedLines(body, box.w) : [];
+  return { head: head, box: box, px: px, headPx: headPx, lineH: lineH, headH: headH, lines: lines,
+           total: headH + lines.length * lineH };
+}
+
+// Find the biggest body size at which every block fits, so the whole map uses one size.
+// If nothing fits even at the smallest size, the smallest size is used anyway.
+function layoutAll(blocks) {
+  var layouts;
+  for (var px = BODY_MAX_PX; px >= BODY_MIN_PX; px--) {
+    layouts = [];
+    var allFit = true;
+    for (var i = 0; i < blocks.length; i++) {
+      var lay = layoutBlock(blocks[i].head, blocks[i].body, blocks[i].box, px);
+      if (!lay || lay.total > blocks[i].box.h) { allFit = false; if (!lay) { layouts = null; } break; }
+      layouts.push(lay);
+    }
+    if (allFit) return layouts;
+  }
+  return blocks.map(function (b) {
+    return layoutBlock(b.head, b.body, b.box, BODY_MIN_PX) || layoutBlock('', b.body, b.box, BODY_MIN_PX);
+  });
+}
+
+function drawLayout(lay, colors) {
+  colors = colors || {};
+  var box = lay.box;
+  var y;
+  if (box.anchor === 'bottom') { y = box.y + box.h - lay.total; }
+  else if (box.anchor === 'middle') { y = box.y + (box.h - lay.total) / 2; }
+  else { y = box.y; }
+  var x = box.align === 'center' ? box.x + box.w / 2 : (box.align === 'right' ? box.x + box.w : box.x);
+  context.textAlign = box.align;
+  context.textBaseline = 'top';
+  if (lay.head) {
+    setFont(lay.headPx);
+    context.fillStyle = colors.head || COLORS.heading;
+    context.fillText(lay.head, x, y);
+    y += lay.headH;
+  }
+  setFont(lay.px);
+  context.fillStyle = colors.body || COLORS.body;
+  lay.lines.forEach(function (line) {
+    context.fillText(line, x, y);
+    y += lay.lineH;
+  });
+  context.textAlign = 'left';
+}
+
+// The title has its own, larger size: it takes the biggest size that fits its box.
+function drawTitle(text, color) {
+  var box = BOXES.title;
+  for (var px = box.maxPx; px >= box.minPx; px--) {
+    var lay = layoutBlock('', text, box, px);
+    if (lay.total <= box.h || px === box.minPx) { drawLayout(lay, { body: color }); return; }
+  }
+}
+
+// ---- reading the form ------------------------------------------------------
+
+// Each field is cut to the maxlength in the form, so the form is the one place to change a limit.
+function fieldValue(name) {
+  var input = document.forms['story'].elements[name];
+  var value = input.value.replace(/\s+/g, ' ').trim();
+  var limit = parseInt(input.getAttribute('maxlength'), 10);
+  return limit ? value.substring(0, limit) : value;
+}
+
+// ---- drawing ---------------------------------------------------------------
+
+function render() {
+  if (!templateReady || !fontReady) return;
+  var data = {};
+  Object.keys(BOXES).forEach(function (key) { data[key] = ''; });
+  var valueList = [];
+  if (hasRendered) {
+    ['title', 'broken', 'hero', 'gift', 'mentor', 'mentormentor', 'monster', 'vision', 'role', 'moral'].forEach(function (key) {
+      var fieldName = { title: 'storyname' }[key] || key;
+      data[key] = fieldValue(fieldName);
+    });
+    ['value1', 'value2', 'value3'].forEach(function (name) {
+      var v = fieldValue(name);
+      if (v) valueList.push(v);
+    });
+  }
+  var scaffold = !hasRendered;
+
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.translate(0, OFFSET_Y);
+  context.drawImage(templateImage, 0, 0);
+  // The template picture carries a thin dark frame; whiten it so it does not cut across the header band.
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, 1926, 2);
+  context.fillRect(0, 1080, 1926, 2);
+  context.fillRect(0, 0, 2, 1082);
+  context.fillRect(1921, 0, 5, 1082);
+
+  // No Mentor's Mentor, no bird (this includes the blank map).
+  if (!data.mentormentor) {
+    context.fillStyle = '#ffffff';
+    context.fillRect(BIRD_AREA.x, BIRD_AREA.y, BIRD_AREA.w, BIRD_AREA.h);
+  }
+
+  // Title
+  var titleText = scaffold ? "Your Story's Name" : data.title;
+  if (titleText) { drawTitle(titleText, scaffold ? COLORS.scaffold : COLORS.title); }
+
+  // Every block on the map shares one body size and one heading size.
+  var blocks = [];
+  ELEMENTS.forEach(function (el) {
+    if (scaffold) {
+      if (el.key === 'mentormentor' || el.key === 'role') return;
+      blocks.push({ head: el.head, body: '', box: SCAFFOLD_BOXES[el.key] || BOXES[el.key] });
+    } else if (data[el.key]) {
+      blocks.push({ head: el.head, body: data[el.key], box: BOXES[el.key] });
+    }
+  });
+  // Values: the three entries joined on one line with bullets. They wrap only if they are very long.
+  if (scaffold) {
+    blocks.push({ head: 'Our Values', body: '', box: SCAFFOLD_BOXES.values });
+  } else if (valueList.length) {
+    blocks.push({ head: 'Our Values', body: valueList.join('   \u2022   '), box: BOXES.values });
+  }
+  layoutAll(blocks).forEach(function (lay) {
+    drawLayout(lay, scaffold ? { head: COLORS.scaffold } : {});
+  });
+  context.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+var reload = function () {
+  hasRendered = true;
+  render();
+};
+
+// Wait for the picture and the font, then draw the empty map.
+templateImage.onload = function () { templateReady = true; render(); };
+templateImage.src = 'storymap-template.jpg';
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('28px "Yeseva One"').then(function () { fontReady = true; render(); },
+                                                 function () { fontReady = true; render(); });
+} else {
+  fontReady = true;
+}
+
+
+    </script>
+
+    <script>
+// ---- phone page: buttons, counters, saving ---------------------------------
+(function () {
+  var form = document.forms['story'];
+  var displayBtn = document.getElementById('displayBtn');
+  var saveBtn = document.getElementById('saveBtn');
+  var saveBtn2 = document.getElementById('saveBtn2');
+  var viewBtn = document.getElementById('viewBtn');
+  var closeBtn = document.getElementById('closeBtn');
+  var viewer = document.getElementById('viewer');
+  var viewerImg = document.getElementById('viewerImg');
+  var hint = document.getElementById('hint');
+  var toast = document.getElementById('toast');
+  var toastTimer = null;
+  var imageUrl = null;
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.style.display = 'none'; }, 3500);
+  }
+
+  // A small "characters left" counter under each box.
+  Array.prototype.forEach.call(form.elements, function (el) {
+    var limit = parseInt(el.getAttribute('maxlength'), 10);
+    if (!limit) return;
+    var counter = document.createElement('div');
+    counter.className = 'counter';
+    el.parentNode.appendChild(counter);
+    function update() {
+      if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
+      var left = limit - el.value.length;
+      counter.textContent = el.value.length ? left + ' left' : 'up to ' + limit + ' characters';
+      counter.className = 'counter' + (left <= Math.min(15, limit * 0.1) ? ' low' : '');
+    }
+    el.addEventListener('input', update);
+    update();
+  });
+
+  function canvasBlob(callback) {
+    canvas.toBlob(callback, 'image/png');
+  }
+
+  function fileName() {
+    var name = (document.forms['story'].elements['storyname'].value || '').replace(/['\u2019]/g, '').replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    return (name || 'Story map') + '.png';
+  }
+
+  function display() {
+    reload();
+    saveBtn.disabled = false;
+    hint.textContent = 'Tap the map to see it full size.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openViewer() {
+    canvasBlob(function (blob) {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = URL.createObjectURL(blob);
+      viewerImg.src = imageUrl;
+      viewer.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+  }
+
+  function closeViewer() {
+    viewer.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  // Share sheet where the phone has one, otherwise a plain download.
+  function save() {
+    canvasBlob(function (blob) {
+      var name = fileName();
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: name.replace(/\.png$/, '') }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          download(blob, name);
+        });
+      } else {
+        download(blob, name);
+      }
+    });
+  }
+
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    showToast('Saved. If nothing happened, open the full size map and press and hold it to save.');
+  }
+
+  displayBtn.addEventListener('click', display);
+  canvas.addEventListener('click', openViewer);
+  viewBtn.addEventListener('click', openViewer);
+  closeBtn.addEventListener('click', closeViewer);
+  saveBtn.addEventListener('click', save);
+  saveBtn2.addEventListener('click', save);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeViewer(); });
+})();
+    </script>
+
+    <script>
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
+
+  ga('create', 'UA-72802777-1', 'auto');
+  ga('send', 'pageview');
+    </script>
+  </body>
+</html>

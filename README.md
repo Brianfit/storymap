@@ -14,10 +14,18 @@ elements. When you click 'Submit' the fields will appear in the image.
 
 All done? Click the 'Take Snapshot' button to generate an image you can download.
 
-To Do: Aesthetics. This is a pretty plain canvas without much customisation. If anyone wants to add font, size, 
-and color selectors that would help. Some of my centering and layout is pretty primitive too. 
+## Version 2
 
-Mobile compatibility. Uff. Canvas resizing with reorientation of a mobile device is HARD. Especially when the final product needs to layout text relative to a position on the image. If anybody wants to tackle that, yay!
+- New background artwork (`storymap-template.jpg`) with the optional extra characters: The Mentor's Mentor (the bird) and Our Role.
+- Both optional fields are marked "optional" in the form. Leave The Mentor's Mentor empty and the bird disappears from the map.
+- All text on the map is set in Yeseva One (`fonts/YesevaOne-Regular.ttf`, SIL Open Font License).
+- One body size and one heading size are used across the whole map. The size shrinks only as far as the fullest box needs, so a map of a few words looks bold and a map full of long answers still fits.
+- Character limits are the `maxlength` values on the form inputs. The drawing code reads them from the form, so change them in one place.
+- Our Moral sits above Our Values, and the three values share one line.
+- `mobile.html` is a phone friendly version that uses the same drawing code: a single column form with character counters, a full size viewer you can pan and pinch, and a Save or share image button.
 
+To change where text goes on the map, edit the `BOXES` list near the top of the script in `index.html` (and `mobile.html`, which carries its own copy of the drawing code).
 
+## To Do
 
+Aesthetics: font, size, and color selectors would still help.
