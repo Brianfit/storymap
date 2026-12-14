@@ -148,12 +148,12 @@
           <textarea id="f-monster" name="monster" rows="2" maxlength="175"></textarea></div>
         <div class="field"><label for="f-vision">Better World</label>
           <textarea id="f-vision" name="vision" rows="2" maxlength="200"></textarea></div>
-        <div class="field"><label for="f-role">Our Role <span class="optional-tag">(optional)</span></label>
-          <textarea id="f-role" name="role" rows="2" maxlength="125" placeholder="optional"></textarea></div>
 
         <h2>Where it leaves us</h2>
         <div class="field"><label for="f-moral">Moral</label>
           <textarea id="f-moral" name="moral" rows="2" maxlength="125"></textarea></div>
+        <div class="field"><label for="f-role">Our Role <span class="optional-tag">(optional)</span></label>
+          <textarea id="f-role" name="role" rows="2" maxlength="125" placeholder="optional"></textarea></div>
         <div class="field"><label for="f-value1">Value 1</label>
           <input type="text" id="f-value1" name="value1" maxlength="100" enterkeyhint="next"></div>
         <div class="field"><label for="f-value2">Value 2</label>
@@ -207,14 +207,18 @@ var BOXES = {
   title:        { x: 40,   y: 10,  w: 1040, h: 80,  align: 'left',   anchor: 'middle', maxPx: 52, minPx: 26 },
   hero:         { x: 315,  y: 95,  w: 365,  h: 225, align: 'center', anchor: 'bottom' },
   gift:         { x: 735,  y: 100, w: 330,  h: 225, align: 'center', anchor: 'bottom' },
-  role:         { x: 1125, y: 50,  w: 225,  h: 255, align: 'center', anchor: 'top' },
+  role:         { x: 480,  y: 848, w: 960,  h: 84,   align: 'center', anchor: 'top' },
   monster:      { x: 1586, y: 50,  w: 300,  h: 235, align: 'right',  anchor: 'top' },
   vision:       { x: 1586, y: 360, w: 300,  h: 215, align: 'right',  anchor: 'top' },
   broken:       { x: 40,   y: 360, w: 380,  h: 215, align: 'left',   anchor: 'top' },
   mentormentor: { x: 1125, y: 424, w: 460,  h: 68,  align: 'center', anchor: 'top' },
   mentor:       { x: 1090, y: 520, w: 310,  h: 130, align: 'center', anchor: 'top' },
-  moral:        { x: 600,  y: 772, w: 720,  h: 130, align: 'center', anchor: 'top' },
-  values:       { x: 360,  y: 906, w: 1200, h: 84,  align: 'center', anchor: 'top' }
+  // Used instead of the box above when there is no Mentor's Mentor (no bird), so The Mentor rises up beside the woman.
+  mentorRaised: { x: 1090, y: 440, w: 310,  h: 210, align: 'center', anchor: 'top' },
+  moral:        { x: 560,  y: 734, w: 800,  h: 112,  align: 'center', anchor: 'top' },
+  values:       { x: 360,  y: 934, w: 1200, h: 76,  align: 'center', anchor: 'top' },
+  // Used instead of the box above when there is no Our Role, so Our Values moves up under the Moral and leaves no gap.
+  valuesRaised: { x: 360,  y: 866, w: 1200, h: 130, align: 'center', anchor: 'top' }
 };
 
 // On the blank map only the headings show, so each one sits right beside the picture it belongs to.
@@ -224,9 +228,10 @@ var SCAFFOLD_BOXES = {
   monster: { x: 1600, y: 160, w: 286, h: 60, align: 'left',   anchor: 'top' },
   vision:  { x: 1586, y: 548, w: 300, h: 60, align: 'right',  anchor: 'top' },
   broken:  { x: 40,   y: 532, w: 380, h: 60, align: 'left',   anchor: 'top' },
-  mentor:  { x: 1090, y: 500, w: 310, h: 60, align: 'center', anchor: 'top' },
+  mentor:  { x: 1090, y: 440, w: 310, h: 60, align: 'center', anchor: 'top' },
   moral:   { x: 600,  y: 735, w: 720, h: 60, align: 'center', anchor: 'top' },
-  values:  { x: 360,  y: 825, w: 1200, h: 60, align: 'center', anchor: 'top' }
+  role:    { x: 480,  y: 800, w: 960, h: 60, align: 'center', anchor: 'top' },
+  values:  { x: 360,  y: 865, w: 1200, h: 60, align: 'center', anchor: 'top' }
 };
 
 // The order matters only for drawing. head is the label printed above each text.
@@ -420,14 +425,15 @@ function render() {
       if (el.key === 'mentormentor' || el.key === 'role') return;
       blocks.push({ head: el.head, body: '', box: SCAFFOLD_BOXES[el.key] || BOXES[el.key] });
     } else if (data[el.key]) {
-      blocks.push({ head: el.head, body: data[el.key], box: BOXES[el.key] });
+      var box = (el.key === 'mentor' && !data.mentormentor) ? BOXES.mentorRaised : BOXES[el.key];
+      blocks.push({ head: el.head, body: data[el.key], box: box });
     }
   });
   // Values: the three entries joined on one line with bullets. They wrap only if they are very long.
   if (scaffold) {
     blocks.push({ head: 'Our Values', body: '', box: SCAFFOLD_BOXES.values });
   } else if (valueList.length) {
-    blocks.push({ head: 'Our Values', body: valueList.join('   \u2022   '), box: BOXES.values });
+    blocks.push({ head: 'Our Values', body: valueList.join('   \u2022   '), box: data.role ? BOXES.values : BOXES.valuesRaised });
   }
   layoutAll(blocks).forEach(function (lay) {
     drawLayout(lay, scaffold ? { head: COLORS.scaffold } : {});

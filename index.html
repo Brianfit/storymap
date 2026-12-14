@@ -78,14 +78,18 @@ var BOXES = {
   title:        { x: 40,   y: 10,  w: 1040, h: 80,  align: 'left',   anchor: 'middle', maxPx: 52, minPx: 26 },
   hero:         { x: 315,  y: 95,  w: 365,  h: 225, align: 'center', anchor: 'bottom' },
   gift:         { x: 735,  y: 100, w: 330,  h: 225, align: 'center', anchor: 'bottom' },
-  role:         { x: 1125, y: 50,  w: 225,  h: 255, align: 'center', anchor: 'top' },
+  role:         { x: 480,  y: 848, w: 960,  h: 84,   align: 'center', anchor: 'top' },
   monster:      { x: 1586, y: 50,  w: 300,  h: 235, align: 'right',  anchor: 'top' },
   vision:       { x: 1586, y: 360, w: 300,  h: 215, align: 'right',  anchor: 'top' },
   broken:       { x: 40,   y: 360, w: 380,  h: 215, align: 'left',   anchor: 'top' },
   mentormentor: { x: 1125, y: 424, w: 460,  h: 68,  align: 'center', anchor: 'top' },
   mentor:       { x: 1090, y: 520, w: 310,  h: 130, align: 'center', anchor: 'top' },
-  moral:        { x: 600,  y: 772, w: 720,  h: 130, align: 'center', anchor: 'top' },
-  values:       { x: 360,  y: 906, w: 1200, h: 84,  align: 'center', anchor: 'top' }
+  // Used instead of the box above when there is no Mentor's Mentor (no bird), so The Mentor rises up beside the woman.
+  mentorRaised: { x: 1090, y: 440, w: 310,  h: 210, align: 'center', anchor: 'top' },
+  moral:        { x: 560,  y: 734, w: 800,  h: 112,  align: 'center', anchor: 'top' },
+  values:       { x: 360,  y: 934, w: 1200, h: 76,  align: 'center', anchor: 'top' },
+  // Used instead of the box above when there is no Our Role, so Our Values moves up under the Moral and leaves no gap.
+  valuesRaised: { x: 360,  y: 866, w: 1200, h: 130, align: 'center', anchor: 'top' }
 };
 
 // On the blank map only the headings show, so each one sits right beside the picture it belongs to.
@@ -95,9 +99,10 @@ var SCAFFOLD_BOXES = {
   monster: { x: 1600, y: 160, w: 286, h: 60, align: 'left',   anchor: 'top' },
   vision:  { x: 1586, y: 548, w: 300, h: 60, align: 'right',  anchor: 'top' },
   broken:  { x: 40,   y: 532, w: 380, h: 60, align: 'left',   anchor: 'top' },
-  mentor:  { x: 1090, y: 500, w: 310, h: 60, align: 'center', anchor: 'top' },
+  mentor:  { x: 1090, y: 440, w: 310, h: 60, align: 'center', anchor: 'top' },
   moral:   { x: 600,  y: 735, w: 720, h: 60, align: 'center', anchor: 'top' },
-  values:  { x: 360,  y: 825, w: 1200, h: 60, align: 'center', anchor: 'top' }
+  role:    { x: 480,  y: 800, w: 960, h: 60, align: 'center', anchor: 'top' },
+  values:  { x: 360,  y: 865, w: 1200, h: 60, align: 'center', anchor: 'top' }
 };
 
 // The order matters only for drawing. head is the label printed above each text.
@@ -291,14 +296,15 @@ function render() {
       if (el.key === 'mentormentor' || el.key === 'role') return;
       blocks.push({ head: el.head, body: '', box: SCAFFOLD_BOXES[el.key] || BOXES[el.key] });
     } else if (data[el.key]) {
-      blocks.push({ head: el.head, body: data[el.key], box: BOXES[el.key] });
+      var box = (el.key === 'mentor' && !data.mentormentor) ? BOXES.mentorRaised : BOXES[el.key];
+      blocks.push({ head: el.head, body: data[el.key], box: box });
     }
   });
   // Values: the three entries joined on one line with bullets. They wrap only if they are very long.
   if (scaffold) {
     blocks.push({ head: 'Our Values', body: '', box: SCAFFOLD_BOXES.values });
   } else if (valueList.length) {
-    blocks.push({ head: 'Our Values', body: valueList.join('   \u2022   '), box: BOXES.values });
+    blocks.push({ head: 'Our Values', body: valueList.join('   \u2022   '), box: data.role ? BOXES.values : BOXES.valuesRaised });
   }
   layoutAll(blocks).forEach(function (lay) {
     drawLayout(lay, scaffold ? { head: COLORS.scaffold } : {});
@@ -360,8 +366,8 @@ var screenshot = function () {
   Mentor's Mentor <span class="optional-tag">(optional)</span>: <input type="text" class="form-control" name="mentormentor" maxlength="100" placeholder="optional"><br>
   Monster: <input type="text" class="form-control" name="monster" maxlength="175"><br>
   Better World: <input type="text" class="form-control" name="vision" maxlength="200"><br>
-  Our Role <span class="optional-tag">(optional)</span>: <input type="text" class="form-control" name="role" maxlength="125" placeholder="optional"><br>
   Moral: <input type="text" class="form-control" name="moral" maxlength="125"><br>
+  Our Role <span class="optional-tag">(optional)</span>: <input type="text" class="form-control" name="role" maxlength="125" placeholder="optional"><br>
   Values: <input type="text" class="form-control" name="value1" maxlength="100"><br>
   Values: <input type="text" class="form-control" name="value2" maxlength="100"><br>
   Values: <input type="text" class="form-control" name="value3" maxlength="100"><br>
@@ -394,6 +400,6 @@ var screenshot = function () {
  <script src='js/alertify.min.js'></script>
 
  <script>
-alertify.alert("Welcome to Mister Fox's Story Mapping gizmo. This is The Hero's or Heroine's Journey, a story template that exists in every culture in the world. Use it to <strong>create a simple schematic to explain your activist campaign.</strong> Based on ideas from Jonah Sach's book <a href='http://www.jonahsachs.com/books-1/'>Winning the Story Wars.</a><br /><br /><strong>Instructions:</strong> Fill out the fields below the image with your story's elements. When you click 'Submit' the fields will appear in the image. All done? Click the 'Take Snapshot' button to generate an image you can download.<br /><br /><br /><br /><span style='font-size:x-small'><a href='https://github.com/Brianfit/storymap/tree/master'><img src='cc-by-nc-sa.png' width='40' height='14'><br />Brought to you by Dancing Fox. You can fork this open source code on GitHub</a></span>");</script>
+alertify.alert("Welcome to Mister Fox's Story Mapping gizmo. This is The Hero's or Heroine's Journey, a story template that exists in every culture in the world. Use it to <strong>create a simple schematic to explain your activist or social change campaign.</strong> Based on ideas from Jonah Sach's book <a href='http://www.jonahsachs.com/books-1/'>Winning the Story Wars.</a><br /><br /><strong>Instructions:</strong> Fill out the fields below the image with your story's elements. When you click 'Submit' the fields will appear in the image. All done? Click the 'Take Snapshot' button to generate an image you can download.<br /><br /><br /><br /><span style='font-size:x-small'><a href='https://github.com/Brianfit/storymap/tree/master'><img src='cc-by-nc-sa.png' width='40' height='14'><br />Brought to you by Dancing Fox. You can fork this open source code on GitHub</a></span>");</script>
   </body>
 </html>
